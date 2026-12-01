@@ -23,6 +23,7 @@ import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 import org.testng.Assert;
 import org.testng.annotations.BeforeClass;
+import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 import org.wso2.carbon.event.output.adapter.core.EventAdapterSecretProcessor;
 import org.wso2.carbon.event.output.adapter.core.EventAdapterUtil;
@@ -958,5 +959,32 @@ public class HTTPEventAdapterTest {
         ArgumentCaptor<String> payloadCaptor = ArgumentCaptor.forClass(String.class);
         verify(mockManager).send(anyString(), any(), anyMap(), payloadCaptor.capture());
         Assert.assertEquals("expected-payload", payloadCaptor.getValue());
+    }
+
+    @DataProvider(name = "tenantEmailProviderFailureDataProvider")
+    public Object[][] tenantEmailProviderFailureDataProvider() {
+
+        return new Object[][]{
+                // isSaaSDeployment, publisher name, expected
+                {"true", "EmailPublisher", true},
+                {"true", "SMSPublisher", false},
+                {"false", "EmailPublisher", false},
+                {null, "EmailPublisher", false}
+        };
+    }
+
+    @Test(dataProvider = "tenantEmailProviderFailureDataProvider")
+    public void testIsTenantEmailProviderFailure(String isSaaSDeployment, String publisherName, boolean expected) {
+
+        OutputEventAdapterConfiguration config = new OutputEventAdapterConfiguration();
+        config.setName(publisherName);
+        config.setType("http");
+        config.setStaticProperties(new HashMap<>());
+        Map<String, String> globalProperties = new HashMap<>();
+        if (isSaaSDeployment != null) {
+            globalProperties.put(EventAdapterUtil.SAAS_DEPLOYMENT_PROPERTY, isSaaSDeployment);
+        }
+
+        Assert.assertEquals(new HTTPEventAdapter(config, globalProperties).isTenantEmailProviderFailure(), expected);
     }
 }

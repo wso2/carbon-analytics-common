@@ -20,6 +20,8 @@ package org.wso2.carbon.event.output.adapter.core;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import org.apache.commons.logging.Log;
+import org.mockito.Mockito;
 import org.testng.Assert;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.Test;
@@ -273,5 +275,37 @@ public class EventAdapterUtilTest {
 
         EventAdapterUtil.getTokenResponseUsingRefreshToken(
                 "test-client-id", "test-client-secret", "expired-refresh-token", tokenEndpoint, "send:sms");
+    }
+
+    @Test
+    public void testIsSaaSDeployment() {
+
+        Map<String, String> globalProperties = new HashMap<>();
+        Assert.assertFalse(EventAdapterUtil.isSaaSDeployment(null));
+        Assert.assertFalse(EventAdapterUtil.isSaaSDeployment(globalProperties));
+        globalProperties.put(EventAdapterUtil.SAAS_DEPLOYMENT_PROPERTY, "false");
+        Assert.assertFalse(EventAdapterUtil.isSaaSDeployment(globalProperties));
+        globalProperties.put(EventAdapterUtil.SAAS_DEPLOYMENT_PROPERTY, "true");
+        Assert.assertTrue(EventAdapterUtil.isSaaSDeployment(globalProperties));
+    }
+
+    @Test
+    public void testLogAndDropLogsServerFailureAsError() {
+
+        Log log = Mockito.mock(Log.class);
+        EventAdapterUtil.logAndDrop("EmailPublisher", "event", "Error sending email", new Exception("failed"), log,
+                1, false);
+        Mockito.verify(log).error(Mockito.anyString(), Mockito.any(Throwable.class));
+    }
+
+    @Test
+    public void testLogAndDropLogsTenantEndpointFailureAtDebug() {
+
+        Log log = Mockito.mock(Log.class);
+        Mockito.when(log.isDebugEnabled()).thenReturn(true);
+        EventAdapterUtil.logAndDrop("EmailPublisher", "event", "Error sending email", new Exception("failed"), log,
+                1, true);
+        Mockito.verify(log, Mockito.never()).error(Mockito.any(), Mockito.any(Throwable.class));
+        Mockito.verify(log).debug(Mockito.anyString(), Mockito.any(Throwable.class));
     }
 }
