@@ -69,6 +69,11 @@ public class EmailEventAdapterConstants {
      * SMTP property constants.
      */
     public static final String MAIL_SMTP_HOST = "mail.smtp.host";
+
+    // Diagnostic log constants.
+    public static final String EMAIL_EVENT_ADAPTER_SERVICE = "email-output-event-adapter";
+    public static final String SEND_EMAIL = "send-email";
+    public static final String ERROR_RESPONSE = "error";
     public static final String MAIL_SMTP_PORT = "mail.smtp.port";
 
     /**

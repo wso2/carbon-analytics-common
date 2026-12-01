@@ -22,6 +22,7 @@ import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 import org.testng.Assert;
 import org.testng.annotations.BeforeClass;
+import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 import org.wso2.carbon.context.PrivilegedCarbonContext;
 import org.wso2.carbon.event.output.adapter.core.EventAdapterUtil;
@@ -467,5 +468,37 @@ public class EmailEventAdapterTest {
 
             adapter.publishSync("Body", emailDynamicProps("to@example.com"));
         }
+    }
+
+    @DataProvider(name = "tenantSMTPServerFailureDataProvider")
+    public Object[][] tenantSMTPServerFailureDataProvider() {
+
+        return new Object[][]{
+                // isSaaSDeployment, SMTP host in the publisher's static properties (tenant's own SMTP server), expected
+                {"true", "smtp.tenant.example.com", true},
+                {"true", null, false},
+                {"false", "smtp.tenant.example.com", false},
+                {null, "smtp.tenant.example.com", false}
+        };
+    }
+
+    @Test(dataProvider = "tenantSMTPServerFailureDataProvider")
+    public void testIsTenantSMTPServerFailure(String isSaaSDeployment, String tenantSMTPHost, boolean expected) {
+
+        Map<String, String> globalProperties = defaultProps();
+        if (isSaaSDeployment != null) {
+            globalProperties.put(EventAdapterUtil.SAAS_DEPLOYMENT_PROPERTY, isSaaSDeployment);
+        }
+        OutputEventAdapterConfiguration config = new OutputEventAdapterConfiguration();
+        config.setName("EmailPublisher");
+        config.setType("email");
+        Map<String, String> staticProperties = new HashMap<>();
+        staticProperties.put("email.address", "{{send-to}}");
+        if (tenantSMTPHost != null) {
+            staticProperties.put("mail.smtp.host", tenantSMTPHost);
+        }
+        config.setStaticProperties(staticProperties);
+
+        Assert.assertEquals(new EmailEventAdapter(config, globalProperties).isTenantSMTPServerFailure(), expected);
     }
 }

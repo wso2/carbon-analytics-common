@@ -395,7 +395,7 @@ public class HTTPEventAdapter implements OutputEventAdapter {
                     Map<String, Object> retryParams = new HashMap<>();
                     retryParams.put(RESPONSE_CODE, retryCode);
                     retryParams.put(ERROR_RESPONSE, retryResponse.getResponseBody());
-                    log.error("[Id: " + uuid + "] Error while publishing event to the endpoint: " + url +
+                    logEndpointError("[Id: " + uuid + "] Error while publishing event to the endpoint: " + url +
                             " after token refresh. Received HTTP response code is: " + retryCode +
                             ". Response body: " + retryResponse.getResponseBody());
                     logEventPublishing(
@@ -419,7 +419,7 @@ public class HTTPEventAdapter implements OutputEventAdapter {
                 Map<String, Object> params = new HashMap<>();
                 params.put(RESPONSE_CODE, responseCode);
                 params.put(ERROR_RESPONSE, response.getResponseBody());
-                log.error("[Id: " + uuid + "] Error while publishing event to the endpoint: " + url +
+                logEndpointError("[Id: " + uuid + "] Error while publishing event to the endpoint: " + url +
                         ". Received HTTP response code is: " + responseCode +
                         ". Response body: " + response.getResponseBody());
                 logEventPublishing(
@@ -970,6 +970,36 @@ public class HTTPEventAdapter implements OutputEventAdapter {
         return result;
     }
 
+    /**
+     * Check whether failures of this adapter are caused by an HTTP email provider configured by the tenant, in a SaaS
+     * deployment. The server's default email publisher uses the email (SMTP) adapter, so an email publisher of the
+     * HTTP adapter is always configured by the tenant.
+     *
+     * @return true if the failure is caused by an email provider configured by the tenant in a SaaS deployment.
+     */
+    boolean isTenantEmailProviderFailure() {
+
+        return EventAdapterUtil.isSaaSDeployment(globalProperties) &&
+                StringUtils.equalsIgnoreCase(eventAdapterConfiguration.getName(), EMAIL_PUBLISHER_EVENT_ADAPTER_NAME);
+    }
+
+    /**
+     * Log an error response or failure of the endpoint. A failure of an email provider configured by the tenant in a
+     * SaaS deployment is reported to the tenant through a diagnostic log, so it is logged at debug level.
+     *
+     * @param message Log message.
+     */
+    private void logEndpointError(String message) {
+
+        if (isTenantEmailProviderFailure()) {
+            if (log.isDebugEnabled()) {
+                log.debug(message);
+            }
+            return;
+        }
+        log.error(message);
+    }
+
     private boolean isDiagnosticLogEnabledForEmailPublishing() {
 
         return CarbonUtils.isDiagnosticLogsEnabled() &&
@@ -1151,7 +1181,7 @@ public class HTTPEventAdapter implements OutputEventAdapter {
                             DiagnosticLog.ResultStatus.SUCCESS);
                     retryWithNewAccessToken(method);
                 } else {
-                    log.error("[Id: " + uuid + "] Error while connecting to the endpoint: " + this.url +
+                    logEndpointError("[Id: " + uuid + "] Error while connecting to the endpoint: " + this.url +
                             ". Received HTTP response code is: " + responseCode +
                             ". Response body: " + method.getResponseBodyAsString());
                     Map<String, Object> params = new HashMap<>();
@@ -1164,14 +1194,14 @@ public class HTTPEventAdapter implements OutputEventAdapter {
                 }
             } catch (UnknownHostException e) {
                 EventAdapterUtil.logAndDrop(eventAdapterConfiguration.getName(), this.getPayload(),
-                        "Cannot connect to " + this.getUrl(), e, log, tenantId);
+                        "Cannot connect to " + this.getUrl(), e, log, tenantId, isTenantEmailProviderFailure());
                 logEventPublishingFailure("Received failure response from external endpoint: " + this.url +
                         " for HTTP-based email publishing.", e);
             } catch (Throwable e) {
                 logEventPublishingFailure("Received failure response from external endpoint: " + this.url +
                         " for HTTP-based email publishing.", e);
-                EventAdapterUtil
-                        .logAndDrop(eventAdapterConfiguration.getName(), this.getPayload(), null, e, log, tenantId);
+                EventAdapterUtil.logAndDrop(eventAdapterConfiguration.getName(), this.getPayload(), null, e, log,
+                        tenantId, e instanceof IOException && isTenantEmailProviderFailure());
             } finally {
                 if (method != null) {
                     method.releaseConnection();
@@ -1266,7 +1296,7 @@ public class HTTPEventAdapter implements OutputEventAdapter {
                         params.put(RESPONSE_CODE, responseCode);
                         params.put(ERROR_RESPONSE, method.getResponseBodyAsString());
                         if (attempts == MAX_RETRY_ATTEMPTS) {
-                            log.error("[Id: " + uuid + "] Error while connecting even after retrying with " +
+                            logEndpointError("[Id: " + uuid + "] Error while connecting even after retrying with " +
                                     "new token to the endpoint: " + this.url +
                                     ". Received HTTP response code is: " + responseCode +
                                     ". Response body: " + method.getResponseBodyAsString());

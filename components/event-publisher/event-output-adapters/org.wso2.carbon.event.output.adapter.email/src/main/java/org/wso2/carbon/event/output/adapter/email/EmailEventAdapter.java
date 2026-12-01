@@ -34,6 +34,8 @@ import org.wso2.carbon.event.output.adapter.core.exception.TestConnectionNotSupp
 import org.wso2.carbon.event.output.adapter.email.internal.util.EmailEventAdapterConstants;
 import org.wso2.carbon.event.output.adapter.email.internal.util.EmailEventAdapterUtil;
 import org.wso2.carbon.identity.secret.mgt.core.exception.SecretManagementException;
+import org.wso2.carbon.utils.CarbonUtils;
+import org.wso2.carbon.utils.DiagnosticLog;
 
 import java.io.UnsupportedEncodingException;
 import java.util.ArrayList;
@@ -446,8 +448,14 @@ public class EmailEventAdapter implements OutputEventAdapter {
                 buildAndSendEmail(to, subject, body, type);
             } catch (MessagingException e) {
                 logMessagingException(e, to, 0);
-                EmailEventAdapterUtil.logAndDrop(eventAdapterConfiguration.getName(), body,
-                        "Error in message format", e, log, tenantId);
+                if (isTenantSMTPServerFailure()) {
+                    logTenantSMTPServerFailure(e);
+                    EventAdapterUtil.logAndDrop(eventAdapterConfiguration.getName(), body,
+                            "Error in message format", e, log, tenantId, true);
+                } else {
+                    EmailEventAdapterUtil.logAndDrop(eventAdapterConfiguration.getName(), body,
+                            "Error in message format", e, log, tenantId);
+                }
             } catch (Exception e) {
                 EventAdapterUtil.logAndDrop(eventAdapterConfiguration.getName(), body,
                         "Error sending email to '" + to + "'", e, log, tenantId);
@@ -582,18 +590,31 @@ public class EmailEventAdapter implements OutputEventAdapter {
                 }
             }
 
-            log.error(String.format("Exception occurred when sending email to %s. %s. Sent email=%s, " +
-                            "Invalid emails=%s, Unsent valid emails=%s",
+            String sendFailedMessage = String.format("Exception occurred when sending email to %s. %s. " +
+                            "Sent email=%s, Invalid emails=%s, Unsent valid emails=%s",
                     mailRecipient,
                     e.getMessage(),
                     StringUtils.join(sentMails, ","),
                     StringUtils.join(invalidMails, ","),
-                    StringUtils.join(unsentMails, ",")), e);
+                    StringUtils.join(unsentMails, ","));
+            if (isTenantSMTPServerFailure()) {
+                if (log.isDebugEnabled()) {
+                    log.debug(sendFailedMessage, e);
+                }
+            } else {
+                log.error(sendFailedMessage, e);
+            }
 
         }
 
         String errorMessage = "Exception occurred when sending email to " + mailRecipient + ". " + e.getMessage();
-        if (e instanceof AuthenticationFailedException) {
+        if (isTenantSMTPServerFailure()) {
+            // The SMTP server is configured by the tenant, and the failure is reported to the tenant through a
+            // diagnostic log.
+            if (log.isDebugEnabled()) {
+                log.debug(errorMessage, e);
+            }
+        } else if (e instanceof AuthenticationFailedException) {
             log.warn(errorMessage, e);
         } else {
             log.error(errorMessage, e);
@@ -610,6 +631,34 @@ public class EmailEventAdapter implements OutputEventAdapter {
                         "Stopping the exception check at this point.");
             }
         }
+    }
+
+    /**
+     * Check whether failures of this adapter are caused by an SMTP server configured by the tenant, in a SaaS
+     * deployment. An email sender configured by the tenant carries its SMTP server in the static properties of its
+     * publisher, whereas the server's default email publisher uses the SMTP server of the global configuration.
+     *
+     * @return true if the failure is caused by an SMTP server configured by the tenant in a SaaS deployment.
+     */
+    boolean isTenantSMTPServerFailure() {
+
+        Map<String, String> staticProperties = eventAdapterConfiguration.getStaticProperties();
+        return EventAdapterUtil.isSaaSDeployment(globalProperties) && staticProperties != null
+                && StringUtils.isNotBlank(staticProperties.get(EmailEventAdapterConstants.MAIL_SMTP_HOST));
+    }
+
+    private void logTenantSMTPServerFailure(MessagingException e) {
+
+        if (!CarbonUtils.isDiagnosticLogsEnabled()) {
+            return;
+        }
+        DiagnosticLog.DiagnosticLogBuilder builder = new DiagnosticLog.DiagnosticLogBuilder(
+                EmailEventAdapterConstants.EMAIL_EVENT_ADAPTER_SERVICE, EmailEventAdapterConstants.SEND_EMAIL);
+        builder.resultMessage("Failed to send the email through the configured SMTP server.")
+                .inputParam(EmailEventAdapterConstants.ERROR_RESPONSE, e.getMessage())
+                .resultStatus(DiagnosticLog.ResultStatus.FAILED)
+                .logDetailLevel(DiagnosticLog.LogDetailLevel.APPLICATION);
+        EventAdapterUtil.triggerDiagnosticLogEvent(builder);
     }
 
     private char[] getOrEmpty(String value) {
