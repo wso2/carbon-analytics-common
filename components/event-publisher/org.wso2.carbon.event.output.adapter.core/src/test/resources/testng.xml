@@ -28,7 +28,6 @@
             <class name="org.wso2.carbon.event.output.adapter.core.CarbonOutputEventAdapterServiceTest"/>
             <class name="org.wso2.carbon.event.output.adapter.core.OutputAdapterRuntimeTest"/>
             <class name="org.wso2.carbon.event.output.adapter.core.EventAdapterUtilTest"/>
-            <class name="org.wso2.carbon.event.output.adapter.core.EventAdapterThreadPoolTest"/>
         </classes>
     </test>
 </suite>

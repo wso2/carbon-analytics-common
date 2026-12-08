@@ -29,6 +29,7 @@ import org.wso2.carbon.event.output.adapter.core.OutputEventAdapterConfiguration
 import org.wso2.carbon.event.output.adapter.core.exception.ConnectionUnavailableException;
 import org.wso2.carbon.event.output.adapter.core.exception.OutputEventAdapterException;
 import org.wso2.carbon.event.output.adapter.core.internal.ds.OutputEventAdapterServiceValueHolder;
+import org.wso2.carbon.identity.core.ThreadLocalAwareThreadPoolExecutor;
 import org.wso2.carbon.identity.secret.mgt.core.SecretManager;
 import org.wso2.carbon.identity.secret.mgt.core.SecretManagerImpl;
 
@@ -467,5 +468,18 @@ public class EmailEventAdapterTest {
 
             adapter.publishSync("Body", emailDynamicProps("to@example.com"));
         }
+    }
+
+    @Test
+    public void testInitCreatesMdcAwareThreadPool() throws Exception {
+
+        // Tasks must run with the submitting request's logging context, not that of the thread that created the
+        // worker; otherwise send failures are logged against another tenant and an unrelated correlation id.
+        buildAdapter(defaultProps()).init();
+
+        Field pool = EmailEventAdapter.class.getDeclaredField("threadPoolExecutor");
+        pool.setAccessible(true);
+        Assert.assertTrue(pool.get(null) instanceof ThreadLocalAwareThreadPoolExecutor,
+                "EmailEventAdapter pool does not propagate the logging context: " + pool.get(null));
     }
 }

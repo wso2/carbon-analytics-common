@@ -39,7 +39,6 @@ import org.wso2.carbon.event.output.adapter.core.exception.OutputEventAdapterRun
 import org.wso2.carbon.event.output.adapter.core.internal.config.AdapterConfig;
 import org.wso2.carbon.event.output.adapter.core.internal.config.AdapterConfigs;
 import org.wso2.carbon.event.output.adapter.core.internal.ds.OutputEventAdapterServiceValueHolder;
-import org.wso2.carbon.identity.core.ThreadLocalAwareThreadPoolExecutor;
 import org.wso2.carbon.identity.core.util.IdentityTenantUtil;
 import org.wso2.carbon.utils.CarbonUtils;
 import org.wso2.carbon.utils.DiagnosticLog;
@@ -50,9 +49,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.BlockingQueue;
-import java.util.concurrent.ThreadPoolExecutor;
-import java.util.concurrent.TimeUnit;
 
 public class EventAdapterUtil {
 
@@ -283,24 +279,6 @@ public class EventAdapterUtil {
             LOG.error("Error while getting access token", e);
             throw new OutputEventAdapterRuntimeException("Error while getting access token", e);
         }
-    }
-
-    /**
-     * Creates a thread pool for an output adapter to publish events on. Each task runs with the logging context (MDC)
-     * of the thread that submitted it, rather than that of the thread that happened to create the worker.
-     *
-     * @param corePoolSize    The number of threads to keep in the pool.
-     * @param maximumPoolSize The maximum number of threads in the pool.
-     * @param keepAliveTime   The time an idle thread above the core size waits before terminating.
-     * @param unit            The time unit of keepAliveTime.
-     * @param workQueue       The queue that holds tasks before they are run.
-     * @return The thread pool.
-     */
-    public static ThreadPoolExecutor createThreadPoolExecutor(int corePoolSize, int maximumPoolSize,
-                                                              long keepAliveTime, TimeUnit unit,
-                                                              BlockingQueue<Runnable> workQueue) {
-
-        return new ThreadLocalAwareThreadPoolExecutor(corePoolSize, maximumPoolSize, keepAliveTime, unit, workQueue);
     }
 
     /**
