@@ -28,6 +28,7 @@ import org.apache.http.HttpHost;
 import org.apache.http.conn.params.ConnRoutePNames;
 
 import org.wso2.carbon.context.PrivilegedCarbonContext;
+import org.wso2.carbon.event.output.adapter.core.ContextAwareThreadPoolExecutor;
 import org.wso2.carbon.event.output.adapter.core.EventAdapterUtil;
 import org.wso2.carbon.event.output.adapter.core.MessageType;
 import org.wso2.carbon.event.output.adapter.core.OutputEventAdapter;
@@ -171,8 +172,8 @@ public class HTTPEventAdapter implements OutputEventAdapter {
             } else {
                 jobQueSize = HTTPEventAdapterConstants.ADAPTER_EXECUTOR_JOB_QUEUE_SIZE;
             }
-            executorService = new ThreadPoolExecutor(minThread, maxThread, defaultKeepAliveTime, TimeUnit.MILLISECONDS,
-                    new LinkedBlockingQueue<Runnable>(jobQueSize));
+            executorService = new ContextAwareThreadPoolExecutor(minThread, maxThread, defaultKeepAliveTime,
+                    TimeUnit.MILLISECONDS, new LinkedBlockingQueue<Runnable>(jobQueSize));
 
             //configurations for the httpConnectionManager which will be shared by every http adapter
             int defaultMaxConnectionsPerHost;
