@@ -30,6 +30,7 @@ import org.wso2.carbon.event.output.adapter.core.OutputEventAdapterConfiguration
 import org.wso2.carbon.event.output.adapter.core.exception.OutputEventAdapterException;
 import org.wso2.carbon.event.output.adapter.core.exception.OutputEventAdapterRuntimeException;
 import org.wso2.carbon.event.output.adapter.core.internal.ds.OutputEventAdapterServiceValueHolder;
+import org.wso2.carbon.identity.core.ThreadLocalAwareThreadPoolExecutor;
 import org.wso2.carbon.identity.external.api.client.api.constant.ErrorMessageConstant;
 import org.wso2.carbon.identity.external.api.client.api.exception.APIClientException;
 import org.wso2.carbon.identity.external.api.client.api.model.APIRequestContext;
@@ -958,5 +959,18 @@ public class HTTPEventAdapterTest {
         ArgumentCaptor<String> payloadCaptor = ArgumentCaptor.forClass(String.class);
         verify(mockManager).send(anyString(), any(), anyMap(), payloadCaptor.capture());
         Assert.assertEquals("expected-payload", payloadCaptor.getValue());
+    }
+
+    @Test
+    public void testInitCreatesMdcAwareThreadPool() throws Exception {
+
+        // Tasks must run with the submitting request's logging context, not that of the thread that created the
+        // worker; otherwise send failures are logged against another tenant and an unrelated correlation id.
+        buildNoneAuthPostAdapter().init();
+
+        Field pool = HTTPEventAdapter.class.getDeclaredField("executorService");
+        pool.setAccessible(true);
+        Assert.assertTrue(pool.get(null) instanceof ThreadLocalAwareThreadPoolExecutor,
+                "HTTPEventAdapter pool does not propagate the logging context: " + pool.get(null));
     }
 }
