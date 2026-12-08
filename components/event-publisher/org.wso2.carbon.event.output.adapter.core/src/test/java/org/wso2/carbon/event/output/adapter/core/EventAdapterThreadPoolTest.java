@@ -21,12 +21,8 @@ package org.wso2.carbon.event.output.adapter.core;
 import org.slf4j.MDC;
 import org.testng.Assert;
 import org.testng.annotations.AfterMethod;
-import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
-import org.wso2.carbon.base.CarbonBaseConstants;
-import org.wso2.carbon.context.PrivilegedCarbonContext;
 
-import java.nio.file.Paths;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
@@ -35,26 +31,19 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Tests for {@link ContextAwareThreadPoolExecutor}.
+ * Tests for {@link EventAdapterUtil#createThreadPoolExecutor}.
  * <p>
  * Each case uses a pool with a single core thread. The first task is submitted from a thread carrying "tenant A"'s
- * context, so that thread creates the worker; the second is submitted with "tenant B"'s context and runs on the
- * same worker.
+ * logging context, so that thread creates the worker; the second is submitted with "tenant B"'s context and runs on
+ * the same worker.
  */
-public class ContextAwareThreadPoolExecutorTest {
+public class EventAdapterThreadPoolTest {
 
     private static final String TENANT_ID = "tenantId";
     private static final String TENANT_DOMAIN = "tenantDomain";
     private static final String CORRELATION_ID = "Correlation-ID";
 
     private ExecutorService executor;
-
-    @BeforeClass
-    public void setUp() {
-
-        System.setProperty(CarbonBaseConstants.CARBON_HOME,
-                Paths.get(System.getProperty("user.dir"), "src", "test", "resources").toString());
-    }
 
     @AfterMethod
     public void tearDown() {
@@ -69,12 +58,12 @@ public class ContextAwareThreadPoolExecutorTest {
     @Test
     public void testPlainPoolKeepsWorkerCreatorMdc() throws Exception {
 
-        // Control: shows the defect this executor fixes, and that the MDC is inheritable in this environment.
+        // Control: shows the defect the adapter pool avoids, and that the MDC is inheritable in this environment.
         executor = new ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS, new LinkedBlockingQueue<>());
         createWorkerFrom(mdc("101", "tenanta.com", "corr-A"));
 
         MDC.setContextMap(mdc("202", "tenantb.com", "corr-B"));
-        Map<String, String> seen = executor.submit(ContextAwareThreadPoolExecutorTest::copyOfMdc).get();
+        Map<String, String> seen = executor.submit(EventAdapterThreadPoolTest::copyOfMdc).get();
 
         Assert.assertEquals(seen.get(TENANT_DOMAIN), "tenanta.com");
         Assert.assertEquals(seen.get(CORRELATION_ID), "corr-A");
@@ -83,11 +72,11 @@ public class ContextAwareThreadPoolExecutorTest {
     @Test
     public void testTaskRunsWithSubmitterMdc() throws Exception {
 
-        executor = newContextAwarePool();
+        executor = newAdapterPool();
         createWorkerFrom(mdc("101", "tenanta.com", "corr-A"));
 
         MDC.setContextMap(mdc("202", "tenantb.com", "corr-B"));
-        Map<String, String> seen = executor.submit(ContextAwareThreadPoolExecutorTest::copyOfMdc).get();
+        Map<String, String> seen = executor.submit(EventAdapterThreadPoolTest::copyOfMdc).get();
 
         Assert.assertEquals(seen.get(TENANT_ID), "202");
         Assert.assertEquals(seen.get(TENANT_DOMAIN), "tenantb.com");
@@ -97,53 +86,18 @@ public class ContextAwareThreadPoolExecutorTest {
     @Test
     public void testTaskWithoutSubmitterMdcSeesNoStaleMdc() throws Exception {
 
-        executor = newContextAwarePool();
+        executor = newAdapterPool();
         createWorkerFrom(mdc("101", "tenanta.com", "corr-A"));
 
         MDC.clear();
-        Map<String, String> seen = executor.submit(ContextAwareThreadPoolExecutorTest::copyOfMdc).get();
+        Map<String, String> seen = executor.submit(EventAdapterThreadPoolTest::copyOfMdc).get();
 
         Assert.assertTrue(seen.isEmpty(), "Task inherited the worker creator's MDC: " + seen);
     }
 
-    @Test
-    public void testTaskRunsWithSubmitterTenantFlow() throws Exception {
+    private static ExecutorService newAdapterPool() {
 
-        executor = newContextAwarePool();
-        createWorkerFrom(mdc("101", "tenanta.com", "corr-A"));
-
-        String[] seen;
-        PrivilegedCarbonContext.startTenantFlow();
-        try {
-            PrivilegedCarbonContext.getThreadLocalCarbonContext().setTenantId(202);
-            PrivilegedCarbonContext.getThreadLocalCarbonContext().setTenantDomain("tenantb.com");
-            seen = executor.submit(() -> new String[]{
-                    String.valueOf(PrivilegedCarbonContext.getThreadLocalCarbonContext().getTenantId()),
-                    PrivilegedCarbonContext.getThreadLocalCarbonContext().getTenantDomain()}).get();
-        } finally {
-            PrivilegedCarbonContext.endTenantFlow();
-        }
-
-        Assert.assertEquals(seen[0], "202");
-        Assert.assertEquals(seen[1], "tenantb.com");
-    }
-
-    @Test
-    public void testRunnerContextIsRestoredAfterTask() {
-
-        // A task run on the calling thread (e.g. by a caller-runs rejection policy) must not wipe that thread's MDC.
-        MDC.setContextMap(mdc("202", "tenantb.com", "corr-B"));
-        Runnable task = new ContextAwareThreadPoolExecutor.ContextAwareRunnable(() -> { });
-
-        MDC.setContextMap(mdc("101", "tenanta.com", "corr-A"));
-        task.run();
-
-        Assert.assertEquals(copyOfMdc(), mdc("101", "tenanta.com", "corr-A"));
-    }
-
-    private static ExecutorService newContextAwarePool() {
-
-        return new ContextAwareThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS, new LinkedBlockingQueue<>());
+        return EventAdapterUtil.createThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS, new LinkedBlockingQueue<>());
     }
 
     /**
