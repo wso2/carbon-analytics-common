@@ -71,9 +71,11 @@
         <property key="syncMaxConnectionsPerRoute">{{output_adapter.http.sync_max_connections_per_route}}</property>
         <property key="syncResponseLimitBytes">{{output_adapter.http.sync_response_limit_bytes}}</property>
         <property key="syncRetryCount">{{output_adapter.http.sync_retry_count}}</property>
-        <!-- Set to true in a multi-tenant SaaS deployment, where tenants configure their own email providers.
-             Failures of those providers are then reported through diagnostic logs instead of ERROR logs. -->
-        <property key="isSaaSDeployment">{{deployment.is_saas | default(false)}}</property>
+        <!-- Failure categories that are tenant owned: failures of endpoints a tenant configures itself. They are
+             reported through diagnostic logs instead of ERROR logs. Supported categories: email_provider. -->
+        {% if diagnostic_log.tenant_owned_failures is defined %}
+        <property key="tenantOwnedFailures">{{diagnostic_log.tenant_owned_failures | join(',')}}</property>
+        {% endif %}
     </adapterConfig>
 
     <adapterConfig type="jms">
@@ -129,9 +131,11 @@
         <property key="maxThread">100</property>
         <property key="keepAliveTimeInMillis">20000</property>
         <property key="jobQueueSize">10000</property>
-        <!-- Set to true in a multi-tenant SaaS deployment, where tenants configure their own email providers.
-             Failures of those providers are then reported through diagnostic logs instead of ERROR logs. -->
-        <property key="isSaaSDeployment">{{deployment.is_saas | default(false)}}</property>
+        <!-- Failure categories that are tenant owned: failures of endpoints a tenant configures itself. They are
+             reported through diagnostic logs instead of ERROR logs. Supported categories: email_provider. -->
+        {% if diagnostic_log.tenant_owned_failures is defined %}
+        <property key="tenantOwnedFailures">{{diagnostic_log.tenant_owned_failures | join(',')}}</property>
+        {% endif %}
     </adapterConfig>
 
     <adapterConfig type="ui">

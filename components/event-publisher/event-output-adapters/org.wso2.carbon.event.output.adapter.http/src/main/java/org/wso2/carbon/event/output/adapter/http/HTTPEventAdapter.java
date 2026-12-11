@@ -971,21 +971,21 @@ public class HTTPEventAdapter implements OutputEventAdapter {
     }
 
     /**
-     * Check whether failures of this adapter are caused by an HTTP email provider configured by the tenant, in a SaaS
-     * deployment. The server's default email publisher uses the email (SMTP) adapter, so an email publisher of the
-     * HTTP adapter is always configured by the tenant.
+     * Check whether failures of this adapter are caused by an HTTP email provider configured by the tenant, and email
+     * provider failures are configured as tenant owned. The server's default email publisher uses the email (SMTP)
+     * adapter, so an email publisher of the HTTP adapter is always configured by the tenant.
      *
-     * @return true if the failure is caused by an email provider configured by the tenant in a SaaS deployment.
+     * @return true if the failure is a tenant owned failure of an email provider configured by the tenant.
      */
     boolean isTenantEmailProviderFailure() {
 
-        return EventAdapterUtil.isSaaSDeployment(globalProperties) &&
+        return EventAdapterUtil.isTenantOwnedFailure(globalProperties, EventAdapterUtil.EMAIL_PROVIDER_FAILURE) &&
                 StringUtils.equalsIgnoreCase(eventAdapterConfiguration.getName(), EMAIL_PUBLISHER_EVENT_ADAPTER_NAME);
     }
 
     /**
-     * Log an error response or failure of the endpoint. A failure of an email provider configured by the tenant in a
-     * SaaS deployment is reported to the tenant through a diagnostic log, so it is logged at debug level.
+     * Log an error response or failure of the endpoint. A tenant owned failure of an email provider configured by the
+     * tenant is reported to the tenant through a diagnostic log, so it is logged at debug level.
      *
      * @param message Log message.
      */

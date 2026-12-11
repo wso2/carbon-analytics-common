@@ -278,15 +278,21 @@ public class EventAdapterUtilTest {
     }
 
     @Test
-    public void testIsSaaSDeployment() {
+    public void testIsTenantOwnedFailure() {
 
+        String category = EventAdapterUtil.EMAIL_PROVIDER_FAILURE;
         Map<String, String> globalProperties = new HashMap<>();
-        Assert.assertFalse(EventAdapterUtil.isSaaSDeployment(null));
-        Assert.assertFalse(EventAdapterUtil.isSaaSDeployment(globalProperties));
-        globalProperties.put(EventAdapterUtil.SAAS_DEPLOYMENT_PROPERTY, "false");
-        Assert.assertFalse(EventAdapterUtil.isSaaSDeployment(globalProperties));
-        globalProperties.put(EventAdapterUtil.SAAS_DEPLOYMENT_PROPERTY, "true");
-        Assert.assertTrue(EventAdapterUtil.isSaaSDeployment(globalProperties));
+        Assert.assertFalse(EventAdapterUtil.isTenantOwnedFailure(null, category));
+        Assert.assertFalse(EventAdapterUtil.isTenantOwnedFailure(globalProperties, category));
+        globalProperties.put(EventAdapterUtil.TENANT_OWNED_FAILURES_PROPERTY, "");
+        Assert.assertFalse(EventAdapterUtil.isTenantOwnedFailure(globalProperties, category));
+        globalProperties.put(EventAdapterUtil.TENANT_OWNED_FAILURES_PROPERTY, "action_endpoint");
+        Assert.assertFalse(EventAdapterUtil.isTenantOwnedFailure(globalProperties, category));
+        globalProperties.put(EventAdapterUtil.TENANT_OWNED_FAILURES_PROPERTY, "email_provider");
+        Assert.assertTrue(EventAdapterUtil.isTenantOwnedFailure(globalProperties, category));
+        globalProperties.put(EventAdapterUtil.TENANT_OWNED_FAILURES_PROPERTY, "action_endpoint, email_provider");
+        Assert.assertTrue(EventAdapterUtil.isTenantOwnedFailure(globalProperties, category));
+        Assert.assertFalse(EventAdapterUtil.isTenantOwnedFailure(globalProperties, null));
     }
 
     @Test

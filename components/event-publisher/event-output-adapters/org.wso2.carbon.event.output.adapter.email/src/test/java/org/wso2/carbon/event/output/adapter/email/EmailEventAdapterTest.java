@@ -474,20 +474,22 @@ public class EmailEventAdapterTest {
     public Object[][] tenantSMTPServerFailureDataProvider() {
 
         return new Object[][]{
-                // isSaaSDeployment, SMTP host in the publisher's static properties (tenant's own SMTP server), expected
-                {"true", "smtp.tenant.example.com", true},
-                {"true", null, false},
-                {"false", "smtp.tenant.example.com", false},
+                // Tenant owned failures, SMTP host in the publisher's static properties (tenant's own SMTP server),
+                // expected
+                {"email_provider", "smtp.tenant.example.com", true},
+                {"action_endpoint, email_provider", "smtp.tenant.example.com", true},
+                {"email_provider", null, false},
+                {"action_endpoint", "smtp.tenant.example.com", false},
                 {null, "smtp.tenant.example.com", false}
         };
     }
 
     @Test(dataProvider = "tenantSMTPServerFailureDataProvider")
-    public void testIsTenantSMTPServerFailure(String isSaaSDeployment, String tenantSMTPHost, boolean expected) {
+    public void testIsTenantSMTPServerFailure(String tenantOwnedFailures, String tenantSMTPHost, boolean expected) {
 
         Map<String, String> globalProperties = defaultProps();
-        if (isSaaSDeployment != null) {
-            globalProperties.put(EventAdapterUtil.SAAS_DEPLOYMENT_PROPERTY, isSaaSDeployment);
+        if (tenantOwnedFailures != null) {
+            globalProperties.put(EventAdapterUtil.TENANT_OWNED_FAILURES_PROPERTY, tenantOwnedFailures);
         }
         OutputEventAdapterConfiguration config = new OutputEventAdapterConfiguration();
         config.setName("EmailPublisher");

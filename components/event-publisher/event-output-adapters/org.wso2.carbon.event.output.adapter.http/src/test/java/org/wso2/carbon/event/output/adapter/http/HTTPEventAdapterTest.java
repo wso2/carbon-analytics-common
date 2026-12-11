@@ -965,24 +965,24 @@ public class HTTPEventAdapterTest {
     public Object[][] tenantEmailProviderFailureDataProvider() {
 
         return new Object[][]{
-                // isSaaSDeployment, publisher name, expected
-                {"true", "EmailPublisher", true},
-                {"true", "SMSPublisher", false},
-                {"false", "EmailPublisher", false},
+                // Tenant owned failures, publisher name, expected
+                {"email_provider", "EmailPublisher", true},
+                {"email_provider", "SMSPublisher", false},
+                {"action_endpoint", "EmailPublisher", false},
                 {null, "EmailPublisher", false}
         };
     }
 
     @Test(dataProvider = "tenantEmailProviderFailureDataProvider")
-    public void testIsTenantEmailProviderFailure(String isSaaSDeployment, String publisherName, boolean expected) {
+    public void testIsTenantEmailProviderFailure(String tenantOwnedFailures, String publisherName, boolean expected) {
 
         OutputEventAdapterConfiguration config = new OutputEventAdapterConfiguration();
         config.setName(publisherName);
         config.setType("http");
         config.setStaticProperties(new HashMap<>());
         Map<String, String> globalProperties = new HashMap<>();
-        if (isSaaSDeployment != null) {
-            globalProperties.put(EventAdapterUtil.SAAS_DEPLOYMENT_PROPERTY, isSaaSDeployment);
+        if (tenantOwnedFailures != null) {
+            globalProperties.put(EventAdapterUtil.TENANT_OWNED_FAILURES_PROPERTY, tenantOwnedFailures);
         }
 
         Assert.assertEquals(new HTTPEventAdapter(config, globalProperties).isTenantEmailProviderFailure(), expected);

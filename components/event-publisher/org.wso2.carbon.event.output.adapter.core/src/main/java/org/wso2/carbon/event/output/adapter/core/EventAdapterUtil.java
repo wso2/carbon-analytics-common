@@ -52,7 +52,15 @@ import java.util.Map;
 
 public class EventAdapterUtil {
 
-    public static final String SAAS_DEPLOYMENT_PROPERTY = "isSaaSDeployment";
+    /**
+     * Global adapter property listing, comma separated, the failure categories that are tenant owned: failures of
+     * endpoints a tenant configures itself. They are reported through diagnostic logs instead of ERROR logs.
+     */
+    public static final String TENANT_OWNED_FAILURES_PROPERTY = "tenantOwnedFailures";
+    /**
+     * Failure category of an email provider (SMTP server or HTTP email provider) configured by the tenant.
+     */
+    public static final String EMAIL_PROVIDER_FAILURE = "email_provider";
 
     private static final Log LOG = LogFactory.getLog(EventAdapterUtil.class);
     private static final String TENANT_DOMAIN = "tenantDomain";
@@ -118,9 +126,9 @@ public class EventAdapterUtil {
      * @param e                        Cause of the failure.
      * @param log                      Logger of the adapter.
      * @param tenantId                 Tenant ID.
-     * @param isTenantEndpointFailure  Whether the failure is caused by a third-party endpoint configured by the tenant
-     *                                 in a SaaS deployment. Such a failure is not a server error: it is reported to the
-     *                                 tenant through diagnostic logs, so it is logged at debug level here.
+     * @param isTenantEndpointFailure  Whether the failure is a tenant owned failure of a third-party endpoint configured
+     *                                 by the tenant. Such a failure is not a server error: it is reported to the tenant
+     *                                 through diagnostic logs, so it is logged at debug level here.
      */
     public static void logAndDrop(String adapterName, Object event, String message, Throwable e, Log log,
                                   int tenantId, boolean isTenantEndpointFailure) {
@@ -154,16 +162,28 @@ public class EventAdapterUtil {
     }
 
     /**
-     * Check whether the server runs as a multi-tenant SaaS deployment, in which tenants configure their own
-     * third-party endpoints (e.g. SMTP servers and HTTP email providers). Configured through the
-     * {@value #SAAS_DEPLOYMENT_PROPERTY} global property of the adapter.
+     * Check whether failures of the given category are tenant owned, that is listed in the
+     * {@value #TENANT_OWNED_FAILURES_PROPERTY} global property of the adapter.
      *
      * @param globalProperties Global properties of the adapter.
-     * @return true if the server runs as a SaaS deployment.
+     * @param category         Failure category, for example {@value #EMAIL_PROVIDER_FAILURE}.
+     * @return true if failures of the category are tenant owned.
      */
-    public static boolean isSaaSDeployment(Map<String, String> globalProperties) {
+    public static boolean isTenantOwnedFailure(Map<String, String> globalProperties, String category) {
 
-        return globalProperties != null && Boolean.parseBoolean(globalProperties.get(SAAS_DEPLOYMENT_PROPERTY));
+        if (globalProperties == null || StringUtils.isBlank(category)) {
+            return false;
+        }
+        String tenantOwnedFailures = globalProperties.get(TENANT_OWNED_FAILURES_PROPERTY);
+        if (StringUtils.isBlank(tenantOwnedFailures)) {
+            return false;
+        }
+        for (String tenantOwnedFailure : tenantOwnedFailures.split(",")) {
+            if (category.equals(tenantOwnedFailure.trim())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static Map<String, String> getGlobalProperties(String type) {
