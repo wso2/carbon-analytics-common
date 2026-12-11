@@ -476,10 +476,10 @@ public class EmailEventAdapterTest {
         return new Object[][]{
                 // Tenant owned failures, SMTP host in the publisher's static properties (tenant's own SMTP server),
                 // expected
-                {"email_provider", "smtp.tenant.example.com", true},
-                {"action_endpoint, email_provider", "smtp.tenant.example.com", true},
-                {"email_provider", null, false},
-                {"action_endpoint", "smtp.tenant.example.com", false},
+                {"smtp_provider", "smtp.tenant.example.com", true},
+                {"action_endpoint, smtp_provider", "smtp.tenant.example.com", true},
+                {"smtp_provider", null, false},
+                {"email_provider", "smtp.tenant.example.com", false},
                 {null, "smtp.tenant.example.com", false}
         };
     }

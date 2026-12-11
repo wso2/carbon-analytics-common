@@ -58,9 +58,13 @@ public class EventAdapterUtil {
      */
     public static final String TENANT_OWNED_FAILURES_PROPERTY = "tenantOwnedFailures";
     /**
-     * Failure category of an email provider (SMTP server or HTTP email provider) configured by the tenant.
+     * Failure category of an HTTP email provider configured by the tenant.
      */
     public static final String EMAIL_PROVIDER_FAILURE = "email_provider";
+    /**
+     * Failure category of an SMTP server configured by the tenant.
+     */
+    public static final String SMTP_PROVIDER_FAILURE = "smtp_provider";
 
     private static final Log LOG = LogFactory.getLog(EventAdapterUtil.class);
     private static final String TENANT_DOMAIN = "tenantDomain";

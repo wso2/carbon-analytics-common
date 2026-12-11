@@ -634,7 +634,7 @@ public class EmailEventAdapter implements OutputEventAdapter {
     }
 
     /**
-     * Check whether failures of this adapter are caused by an SMTP server configured by the tenant, and email provider
+     * Check whether failures of this adapter are caused by an SMTP server configured by the tenant, and SMTP provider
      * failures are configured as tenant owned. An email sender configured by the tenant carries its SMTP server in the
      * static properties of its publisher, whereas the server's default email publisher uses the SMTP server of the
      * global configuration.
@@ -644,7 +644,7 @@ public class EmailEventAdapter implements OutputEventAdapter {
     boolean isTenantSMTPServerFailure() {
 
         Map<String, String> staticProperties = eventAdapterConfiguration.getStaticProperties();
-        return EventAdapterUtil.isTenantOwnedFailure(globalProperties, EventAdapterUtil.EMAIL_PROVIDER_FAILURE)
+        return EventAdapterUtil.isTenantOwnedFailure(globalProperties, EventAdapterUtil.SMTP_PROVIDER_FAILURE)
                 && staticProperties != null
                 && StringUtils.isNotBlank(staticProperties.get(EmailEventAdapterConstants.MAIL_SMTP_HOST));
     }
