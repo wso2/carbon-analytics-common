@@ -23,6 +23,7 @@ import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 import org.testng.Assert;
 import org.testng.annotations.BeforeClass;
+import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 import org.wso2.carbon.event.output.adapter.core.EventAdapterSecretProcessor;
 import org.wso2.carbon.event.output.adapter.core.EventAdapterUtil;
@@ -30,6 +31,8 @@ import org.wso2.carbon.event.output.adapter.core.OutputEventAdapterConfiguration
 import org.wso2.carbon.event.output.adapter.core.exception.OutputEventAdapterException;
 import org.wso2.carbon.event.output.adapter.core.exception.OutputEventAdapterRuntimeException;
 import org.wso2.carbon.event.output.adapter.core.internal.ds.OutputEventAdapterServiceValueHolder;
+import org.wso2.carbon.identity.central.log.mgt.utils.LogConstants;
+import org.wso2.carbon.identity.central.log.mgt.utils.LoggerUtils;
 import org.wso2.carbon.identity.core.ThreadLocalAwareThreadPoolExecutor;
 import org.wso2.carbon.identity.external.api.client.api.constant.ErrorMessageConstant;
 import org.wso2.carbon.identity.external.api.client.api.exception.APIClientException;
@@ -959,6 +962,32 @@ public class HTTPEventAdapterTest {
         ArgumentCaptor<String> payloadCaptor = ArgumentCaptor.forClass(String.class);
         verify(mockManager).send(anyString(), any(), anyMap(), payloadCaptor.capture());
         Assert.assertEquals("expected-payload", payloadCaptor.getValue());
+    }
+
+    @DataProvider(name = "tenantEmailProviderFailureDataProvider")
+    public Object[][] tenantEmailProviderFailureDataProvider() {
+
+        return new Object[][]{
+                // Email listed in the config, publisher name, expected
+                {true, "EmailPublisher", true},
+                {true, "SMSPublisher", false},
+                {false, "EmailPublisher", false}
+        };
+    }
+
+    @Test(dataProvider = "tenantEmailProviderFailureDataProvider")
+    public void testIsTenantEmailProviderFailure(boolean emailListed, String publisherName, boolean expected) {
+
+        OutputEventAdapterConfiguration config = new OutputEventAdapterConfiguration();
+        config.setName(publisherName);
+        config.setType("http");
+        config.setStaticProperties(new HashMap<>());
+
+        try (MockedStatic<LoggerUtils> mockedLoggerUtils = Mockito.mockStatic(LoggerUtils.class)) {
+            mockedLoggerUtils.when(() -> LoggerUtils.isServerLogSkipped(LogConstants.TENANT_CONNECTION_EMAIL))
+                    .thenReturn(emailListed);
+            Assert.assertEquals(new HTTPEventAdapter(config, new HashMap<>()).isTenantEmailProviderFailure(), expected);
+        }
     }
 
     @Test

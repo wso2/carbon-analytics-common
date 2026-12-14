@@ -20,6 +20,8 @@ package org.wso2.carbon.event.output.adapter.core;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import org.apache.commons.logging.Log;
+import org.mockito.Mockito;
 import org.testng.Assert;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.Test;
@@ -273,5 +275,23 @@ public class EventAdapterUtilTest {
 
         EventAdapterUtil.getTokenResponseUsingRefreshToken(
                 "test-client-id", "test-client-secret", "expired-refresh-token", tokenEndpoint, "send:sms");
+    }
+
+    @Test
+    public void testLogAndDropLogsServerFailureAsError() {
+
+        Log log = Mockito.mock(Log.class);
+        EventAdapterUtil.logAndDrop("EmailPublisher", "event", "Error sending email", new Exception("failed"), log,
+                1, false);
+        Mockito.verify(log).error(Mockito.anyString(), Mockito.any(Throwable.class));
+    }
+
+    @Test
+    public void testLogAndDropSkipsServerLog() {
+
+        Log log = Mockito.mock(Log.class);
+        EventAdapterUtil.logAndDrop("EmailPublisher", "event", "Error sending email", new Exception("failed"), log,
+                1, true);
+        Mockito.verifyNoInteractions(log);
     }
 }

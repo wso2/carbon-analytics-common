@@ -22,6 +22,7 @@ import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 import org.testng.Assert;
 import org.testng.annotations.BeforeClass;
+import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 import org.wso2.carbon.context.PrivilegedCarbonContext;
 import org.wso2.carbon.event.output.adapter.core.EventAdapterUtil;
@@ -29,6 +30,8 @@ import org.wso2.carbon.event.output.adapter.core.OutputEventAdapterConfiguration
 import org.wso2.carbon.event.output.adapter.core.exception.ConnectionUnavailableException;
 import org.wso2.carbon.event.output.adapter.core.exception.OutputEventAdapterException;
 import org.wso2.carbon.event.output.adapter.core.internal.ds.OutputEventAdapterServiceValueHolder;
+import org.wso2.carbon.identity.central.log.mgt.utils.LogConstants;
+import org.wso2.carbon.identity.central.log.mgt.utils.LoggerUtils;
 import org.wso2.carbon.identity.core.ThreadLocalAwareThreadPoolExecutor;
 import org.wso2.carbon.identity.secret.mgt.core.SecretManager;
 import org.wso2.carbon.identity.secret.mgt.core.SecretManagerImpl;
@@ -467,6 +470,37 @@ public class EmailEventAdapterTest {
                            .thenThrow(new AuthenticationFailedException("Token expired"));
 
             adapter.publishSync("Body", emailDynamicProps("to@example.com"));
+        }
+    }
+
+    @DataProvider(name = "tenantSMTPServerFailureDataProvider")
+    public Object[][] tenantSMTPServerFailureDataProvider() {
+
+        return new Object[][]{
+                // Email listed in the config, SMTP host in the static properties (tenant's own SMTP server), expected
+                {true, "smtp.tenant.example.com", true},
+                {true, null, false},
+                {false, "smtp.tenant.example.com", false}
+        };
+    }
+
+    @Test(dataProvider = "tenantSMTPServerFailureDataProvider")
+    public void testIsTenantSMTPServerFailure(boolean emailListed, String tenantSMTPHost, boolean expected) {
+
+        OutputEventAdapterConfiguration config = new OutputEventAdapterConfiguration();
+        config.setName("EmailPublisher");
+        config.setType("email");
+        Map<String, String> staticProperties = new HashMap<>();
+        staticProperties.put("email.address", "{{send-to}}");
+        if (tenantSMTPHost != null) {
+            staticProperties.put("mail.smtp.host", tenantSMTPHost);
+        }
+        config.setStaticProperties(staticProperties);
+
+        try (MockedStatic<LoggerUtils> mockedLoggerUtils = Mockito.mockStatic(LoggerUtils.class)) {
+            mockedLoggerUtils.when(() -> LoggerUtils.isServerLogSkipped(LogConstants.TENANT_CONNECTION_EMAIL))
+                    .thenReturn(emailListed);
+            Assert.assertEquals(new EmailEventAdapter(config, defaultProps()).isTenantSMTPServerFailure(), expected);
         }
     }
 

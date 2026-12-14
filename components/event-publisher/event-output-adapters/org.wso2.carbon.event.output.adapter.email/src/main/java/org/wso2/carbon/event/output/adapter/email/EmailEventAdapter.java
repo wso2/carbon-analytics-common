@@ -33,8 +33,12 @@ import org.wso2.carbon.event.output.adapter.core.exception.OutputEventAdapterExc
 import org.wso2.carbon.event.output.adapter.core.exception.TestConnectionNotSupportedException;
 import org.wso2.carbon.event.output.adapter.email.internal.util.EmailEventAdapterConstants;
 import org.wso2.carbon.event.output.adapter.email.internal.util.EmailEventAdapterUtil;
+import org.wso2.carbon.identity.central.log.mgt.utils.LogConstants;
+import org.wso2.carbon.identity.central.log.mgt.utils.LoggerUtils;
 import org.wso2.carbon.identity.core.ThreadLocalAwareThreadPoolExecutor;
 import org.wso2.carbon.identity.secret.mgt.core.exception.SecretManagementException;
+import org.wso2.carbon.utils.CarbonUtils;
+import org.wso2.carbon.utils.DiagnosticLog;
 
 import java.io.UnsupportedEncodingException;
 import java.util.ArrayList;
@@ -446,9 +450,12 @@ public class EmailEventAdapter implements OutputEventAdapter {
             try {
                 buildAndSendEmail(to, subject, body, type);
             } catch (MessagingException e) {
-                logMessagingException(e, to, 0);
-                EmailEventAdapterUtil.logAndDrop(eventAdapterConfiguration.getName(), body,
-                        "Error in message format", e, log, tenantId);
+                publishSendFailureDiagnosticLog(e);
+                if (!isTenantSMTPServerFailure()) {
+                    logMessagingException(e, to, 0);
+                    EmailEventAdapterUtil.logAndDrop(eventAdapterConfiguration.getName(), body,
+                            "Error in message format", e, log, tenantId);
+                }
             } catch (Exception e) {
                 EventAdapterUtil.logAndDrop(eventAdapterConfiguration.getName(), body,
                         "Error sending email to '" + to + "'", e, log, tenantId);
@@ -611,6 +618,39 @@ public class EmailEventAdapter implements OutputEventAdapter {
                         "Stopping the exception check at this point.");
             }
         }
+    }
+
+    /**
+     * Check whether this adapter sends through a tenant configured SMTP server and email is listed.
+     *
+     * @return true if server logs are skipped for the failure.
+     */
+    boolean isTenantSMTPServerFailure() {
+
+        // A tenant's SMTP sender carries its own SMTP host; the server default uses the adapter's global settings.
+        Map<String, String> staticProperties = eventAdapterConfiguration.getStaticProperties();
+        return staticProperties != null
+                && StringUtils.isNotBlank(staticProperties.get(EmailEventAdapterConstants.MAIL_SMTP_HOST))
+                && LoggerUtils.isServerLogSkipped(LogConstants.TENANT_CONNECTION_EMAIL);
+    }
+
+    /**
+     * Publish a diagnostic log for a failure to send the email.
+     *
+     * @param e Cause of the failure.
+     */
+    private void publishSendFailureDiagnosticLog(MessagingException e) {
+
+        if (!CarbonUtils.isDiagnosticLogsEnabled()) {
+            return;
+        }
+        DiagnosticLog.DiagnosticLogBuilder builder = new DiagnosticLog.DiagnosticLogBuilder(
+                EmailEventAdapterConstants.EMAIL_EVENT_ADAPTER_SERVICE, EmailEventAdapterConstants.SEND_EMAIL);
+        builder.resultMessage("Failed to send the email through the configured SMTP server.")
+                .inputParam(EmailEventAdapterConstants.ERROR_RESPONSE, e.getMessage())
+                .resultStatus(DiagnosticLog.ResultStatus.FAILED)
+                .logDetailLevel(DiagnosticLog.LogDetailLevel.APPLICATION);
+        EventAdapterUtil.triggerDiagnosticLogEvent(builder);
     }
 
     private char[] getOrEmpty(String value) {
