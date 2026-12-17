@@ -36,6 +36,8 @@ import org.wso2.carbon.event.output.adapter.core.exception.ConnectionUnavailable
 import org.wso2.carbon.event.output.adapter.core.exception.OutputEventAdapterException;
 import org.wso2.carbon.event.output.adapter.core.exception.OutputEventAdapterRuntimeException;
 import org.wso2.carbon.event.output.adapter.core.exception.TestConnectionNotSupportedException;
+import org.wso2.carbon.identity.central.log.mgt.utils.LogConstants;
+import org.wso2.carbon.identity.central.log.mgt.utils.LoggerUtils;
 import org.wso2.carbon.identity.core.ThreadLocalAwareThreadPoolExecutor;
 import org.wso2.carbon.identity.external.api.client.api.exception.APIClientException;
 import org.wso2.carbon.identity.external.api.client.api.model.APIClientConfig;
@@ -396,7 +398,7 @@ public class HTTPEventAdapter implements OutputEventAdapter {
                     Map<String, Object> retryParams = new HashMap<>();
                     retryParams.put(RESPONSE_CODE, retryCode);
                     retryParams.put(ERROR_RESPONSE, retryResponse.getResponseBody());
-                    log.error("[Id: " + uuid + "] Error while publishing event to the endpoint: " + url +
+                    logEndpointError("[Id: " + uuid + "] Error while publishing event to the endpoint: " + url +
                             " after token refresh. Received HTTP response code is: " + retryCode +
                             ". Response body: " + retryResponse.getResponseBody());
                     logEventPublishing(
@@ -420,7 +422,7 @@ public class HTTPEventAdapter implements OutputEventAdapter {
                 Map<String, Object> params = new HashMap<>();
                 params.put(RESPONSE_CODE, responseCode);
                 params.put(ERROR_RESPONSE, response.getResponseBody());
-                log.error("[Id: " + uuid + "] Error while publishing event to the endpoint: " + url +
+                logEndpointError("[Id: " + uuid + "] Error while publishing event to the endpoint: " + url +
                         ". Received HTTP response code is: " + responseCode +
                         ". Response body: " + response.getResponseBody());
                 logEventPublishing(
@@ -971,6 +973,29 @@ public class HTTPEventAdapter implements OutputEventAdapter {
         return result;
     }
 
+    /**
+     * Check whether this adapter is a tenant configured email provider and email is listed.
+     *
+     * @return true if server logs are skipped for the failure.
+     */
+    boolean isTenantEmailProviderFailure() {
+
+        return StringUtils.equalsIgnoreCase(eventAdapterConfiguration.getName(), EMAIL_PUBLISHER_EVENT_ADAPTER_NAME)
+                && LoggerUtils.isServerLogSkipped(LogConstants.TENANT_CONNECTION_EMAIL);
+    }
+
+    /**
+     * Log an endpoint failure, unless server logs are skipped for it.
+     *
+     * @param message Log message.
+     */
+    private void logEndpointError(String message) {
+
+        if (!isTenantEmailProviderFailure()) {
+            log.error(message);
+        }
+    }
+
     private boolean isDiagnosticLogEnabledForEmailPublishing() {
 
         return CarbonUtils.isDiagnosticLogsEnabled() &&
@@ -1152,7 +1177,7 @@ public class HTTPEventAdapter implements OutputEventAdapter {
                             DiagnosticLog.ResultStatus.SUCCESS);
                     retryWithNewAccessToken(method);
                 } else {
-                    log.error("[Id: " + uuid + "] Error while connecting to the endpoint: " + this.url +
+                    logEndpointError("[Id: " + uuid + "] Error while connecting to the endpoint: " + this.url +
                             ". Received HTTP response code is: " + responseCode +
                             ". Response body: " + method.getResponseBodyAsString());
                     Map<String, Object> params = new HashMap<>();
@@ -1165,14 +1190,14 @@ public class HTTPEventAdapter implements OutputEventAdapter {
                 }
             } catch (UnknownHostException e) {
                 EventAdapterUtil.logAndDrop(eventAdapterConfiguration.getName(), this.getPayload(),
-                        "Cannot connect to " + this.getUrl(), e, log, tenantId);
+                        "Cannot connect to " + this.getUrl(), e, log, tenantId, isTenantEmailProviderFailure());
                 logEventPublishingFailure("Received failure response from external endpoint: " + this.url +
                         " for HTTP-based email publishing.", e);
             } catch (Throwable e) {
                 logEventPublishingFailure("Received failure response from external endpoint: " + this.url +
                         " for HTTP-based email publishing.", e);
-                EventAdapterUtil
-                        .logAndDrop(eventAdapterConfiguration.getName(), this.getPayload(), null, e, log, tenantId);
+                EventAdapterUtil.logAndDrop(eventAdapterConfiguration.getName(), this.getPayload(), null, e, log,
+                        tenantId, e instanceof IOException && isTenantEmailProviderFailure());
             } finally {
                 if (method != null) {
                     method.releaseConnection();
@@ -1267,7 +1292,7 @@ public class HTTPEventAdapter implements OutputEventAdapter {
                         params.put(RESPONSE_CODE, responseCode);
                         params.put(ERROR_RESPONSE, method.getResponseBodyAsString());
                         if (attempts == MAX_RETRY_ATTEMPTS) {
-                            log.error("[Id: " + uuid + "] Error while connecting even after retrying with " +
+                            logEndpointError("[Id: " + uuid + "] Error while connecting even after retrying with " +
                                     "new token to the endpoint: " + this.url +
                                     ". Received HTTP response code is: " + responseCode +
                                     ". Response body: " + method.getResponseBodyAsString());

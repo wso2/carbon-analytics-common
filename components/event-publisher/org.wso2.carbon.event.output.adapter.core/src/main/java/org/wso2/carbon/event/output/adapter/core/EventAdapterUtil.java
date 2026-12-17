@@ -103,6 +103,27 @@ public class EventAdapterUtil {
 
     public static void logAndDrop(String adapterName, Object event, String message, Throwable e, Log log,
                                   int tenantId) {
+
+        logAndDrop(adapterName, event, message, e, log, tenantId, false);
+    }
+
+    /**
+     * Log and drop an event that could not be published.
+     *
+     * @param adapterName   Name of the output adapter.
+     * @param event         Dropped event.
+     * @param message       Error message.
+     * @param e             Cause of the failure.
+     * @param log           Logger of the adapter.
+     * @param tenantId      Tenant ID.
+     * @param skipServerLog Whether server logs are skipped for the failure.
+     */
+    public static void logAndDrop(String adapterName, Object event, String message, Throwable e, Log log,
+                                  int tenantId, boolean skipServerLog) {
+
+        if (skipServerLog) {
+            return;
+        }
         if (message != null) {
             message = message + ", ";
         } else {
